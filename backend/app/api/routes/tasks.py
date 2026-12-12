@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
+from app.api.dependencies import get_task_service
 
 from app.schemas.task import TaskCreate,TaskUpdate, TaskResponse
-from app.repositories.task_repository import TaskRepository
 from app.services.task_service import TaskService
 
 router = APIRouter( 
@@ -10,22 +10,23 @@ router = APIRouter(
 
 )
 
-repository = TaskRepository()
-service = TaskService(repository)
-
-
 #Recieves the request -> FastAPI validates using TaskCreate -> pass the validate object to services -> return the result 
 @router.post(
     "/",
     response_model = TaskResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_task(task_data:TaskCreate):
+def create_task(
+    task_data:TaskCreate,
+      service: TaskService = Depends(get_task_service)):
     return service.create_task(task_data)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
-def get_task(task_id:int):
+def get_task(
+    task_id:int,
+    service: TaskService = Depends(get_task_service)
+    ):
 
     task = service.get_task(task_id)
 
@@ -40,7 +41,11 @@ def get_task(task_id:int):
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
-def update_task(task_id: int, task_data: TaskUpdate):
+def update_task(
+    task_id: int,
+    task_data: TaskUpdate,
+    service: TaskService = Depends(get_task_service)
+    ):
 
     task = service.update_task(task_id, task_data)
 
