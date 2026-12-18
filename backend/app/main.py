@@ -1,6 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI,Request
 from app.api.v1 import api_router
-
+from fastapi.responses import JSONResponse
+from app.core.exceptions import TaskNotFoundException
+from fastapi.exceptions import RequestValidationError
+from typing import Any
 
 app = FastAPI(
     title = "ProjectHub API" ,
@@ -10,6 +13,40 @@ app = FastAPI(
 )
 
 app.include_router(api_router)
+
+@app.exception_handler(TaskNotFoundException)
+async def task_not_found_handler(
+    request: Request,
+    exc: TaskNotFoundException,
+):
+    return JSONResponse(
+        status_code=404,
+        content={
+            "success": False,
+            "error": {
+                "code": "TASK_NOT_FOUND",
+                "message": exc.message,
+            },
+        },
+    )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Request validation failed",
+                "details": exc.errors(),
+            },
+        },
+    )
+
 
 @app.get("/health")
 async def health_check():

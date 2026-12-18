@@ -38,5 +38,33 @@ def test_get_task():
 def test_get_missing_task():
     response = client.get("/api/v1/tasks/999")
 
+    data = response.json()
+    assert data["success"] is False
+    assert data["error"]["code"] == "TASK_NOT_FOUND"
+    assert data["error"]["message"] == "Task with ID 999 not found"
+
+def test_task_not_found_error_format():
+    response = client.get("/api/v1/tasks/999")
+
     assert response.status_code == 404
-    assert response.json()["detail"] == "Task not Found"
+
+    data = response.json()
+    assert data["success"] is False
+    assert data["error"]["code"] == "TASK_NOT_FOUND"
+
+
+def test_validation_error_format():
+    response = client.post(
+        "/api/v1/tasks/",
+        json={
+            "title": "Hi",
+            "priority": "high",
+            "due_date": "2026-12-25",
+        },
+    )
+
+    assert response.status_code == 422
+
+    data = response.json()
+    assert data["success"] is False
+    assert data["error"]["code"] == "VALIDATION_ERROR"

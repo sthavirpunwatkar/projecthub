@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status, Depends, Query
 from app.api.dependencies import get_task_service
-
+from app.core.exceptions import TaskNotFoundException
 from app.schemas.task import TaskCreate,TaskUpdate, TaskResponse, TaskReplace
 from app.services.task_service import TaskService
 
@@ -33,9 +33,8 @@ def get_task(
     task = service.get_task(task_id)
 
     if task is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Task not Found"
+        raise TaskNotFoundException(
+            task_id
         )
 
     return task
@@ -52,9 +51,8 @@ def update_task(
     task = service.update_task(task_id, task_data)
 
     if task is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Task not found",
+        raise TaskNotFoundException(
+            task_id
         )
 
     return task
@@ -85,9 +83,8 @@ def replace_task(
     task = service.replace_task(task_id, task_data)
 
     if task is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Task not found",
+        raise TaskNotFoundException(
+            task_id
         )
 
     return task
@@ -100,7 +97,6 @@ def delete_task(
     deleted = service.delete_task(task_id)
 
     if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Task not found",
+        raise TaskNotFoundException(
+            task_id
         )
