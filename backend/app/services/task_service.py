@@ -1,6 +1,6 @@
 
 from app.repositories.task_repository import TaskRepository
-from app.schemas.task import TaskCreate, TaskUpdate
+from app.schemas.task import TaskCreate, TaskUpdate, TaskReplace
 
 
 class TaskService:
@@ -51,3 +51,31 @@ class TaskService:
             task_id,
             validated_task.model_dump(),
         )
+
+    def get_all_tasks(
+    self,
+    skip: int = 0,
+    limit: int = 10,
+    priority: str | None = None,
+    sort_by: str="created_at",
+    order: str="desc"
+    ):
+        return self.repository.get_all(
+            skip=skip,
+            limit=limit,
+            priority=priority,
+            sort_by=sort_by,
+            order=order
+        )
+
+    def replace_task(self, task_id: int, task_data = TaskReplace):
+        if self.repository.get_by_id(task_id) is None:
+            return None
+
+        return self.repository.replace(
+            task_id,
+            task_data.model_dump()
+        )
+
+    def delete_task(self, task_id: int):
+        return self.repository.delete(task_id)

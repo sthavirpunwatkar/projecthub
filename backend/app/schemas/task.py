@@ -99,3 +99,6 @@ class TaskResponse(BaseModel):
     start_date : date
     due_date : date
     created_at : datetime
+
+class TaskReplace(TaskCreate):
+    pass

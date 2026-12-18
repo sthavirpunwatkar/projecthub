@@ -29,14 +29,14 @@ app.dependency_overrides[get_task_service] = override_task_service
 
 
 def test_get_task():
-    response = client.get("/tasks/1")
+    response = client.get("/api/v1/tasks/1")
 
     assert response.status_code == 200
     assert response.json()["title"] == "Test ProjectHub"
 
 
 def test_get_missing_task():
-    response = client.get("/tasks/999")
+    response = client.get("/api/v1/tasks/999")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Task not Found"
