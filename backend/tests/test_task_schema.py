@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-
+from datetime import date
 from app.schemas.task import TaskCreate
 
 
@@ -51,4 +51,13 @@ def test_due_date_before_start_date():
             due_date="2026-12-10",
         )
 
-    
+
+
+
+def test_start_date_defaults_to_today():
+    task = TaskCreate(
+        title="Build ProjectHub",
+        due_date="2026-12-25",
+    )
+
+    assert task.start_date == date.today()

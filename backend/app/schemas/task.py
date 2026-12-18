@@ -29,7 +29,7 @@ class TaskCreate(BaseModel):
 
     priority: Literal["low", "medium", "high"] = "medium"
 
-    start_date : date
+    start_date : date = Field(default_factory=date.today)
     due_date : date
 
     
