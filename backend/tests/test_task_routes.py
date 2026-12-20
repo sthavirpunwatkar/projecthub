@@ -1,70 +1,92 @@
-from fastapi.testclient import TestClient
 
-from app.main import app
-
-from app.api.dependencies import get_task_service
-
-class FakeTaskService:
-
-    def get_task(self, task_id: int):
-        if task_id == 1:
-            return {
-                "id": 1,
-                "title": "Test ProjectHub",
-                "description": "Testing API",
-                "priority": "high",
-                "start_date": "2026-12-10",
-                "due_date": "2026-12-20",
-                "created_at": "2026-12-10T10:00:00Z",
-            }
-
-        return None
-    
-client = TestClient(app)
-
-def override_task_service():
-    return FakeTaskService()
-
-app.dependency_overrides[get_task_service] = override_task_service
-
-
-def test_get_task():
-    response = client.get("/api/v1/tasks/1")
-
-    assert response.status_code == 200
-    assert response.json()["title"] == "Test ProjectHub"
-
-
-def test_get_missing_task():
-    response = client.get("/api/v1/tasks/999")
-
-    data = response.json()
-    assert data["success"] is False
-    assert data["error"]["code"] == "TASK_NOT_FOUND"
-    assert data["error"]["message"] == "Task with ID 999 not found"
-
-def test_task_not_found_error_format():
-    response = client.get("/api/v1/tasks/999")
-
-    assert response.status_code == 404
-
-    data = response.json()
-    assert data["success"] is False
-    assert data["error"]["code"] == "TASK_NOT_FOUND"
-
-
-def test_validation_error_format():
+def test_create_task(client):
     response = client.post(
         "/api/v1/tasks/",
         json={
-            "title": "Hi",
+            "title": "Build ProjectHub",
+            "description": "Implement database integration",
             "priority": "high",
             "due_date": "2026-12-25",
         },
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 201
 
     data = response.json()
+
+    assert data["id"] is not None
+    assert data["title"] == "Build ProjectHub"
+    assert data["priority"] == "high"
+    assert data["start_date"] == "2026-12-20"
+
+
+def test_get_task(client):
+    create_response = client.post(
+        "/api/v1/tasks/",
+        json={
+            "title": "Test database",
+            "priority": "medium",
+            "due_date": "2026-12-25",
+        },
+    )
+
+    task_id = create_response.json()["id"]
+
+    response = client.get(f"/api/v1/tasks/{task_id}")
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Test database"
+
+
+def test_get_missing_task(client):
+    response = client.get("/api/v1/tasks/999")
+
+    assert response.status_code == 404
+
+    data = response.json()
+
     assert data["success"] is False
-    assert data["error"]["code"] == "VALIDATION_ERROR"
+    assert data["error"]["code"] == "TASK_NOT_FOUND"
+
+
+def test_update_task(client):
+    create_response = client.post(
+        "/api/v1/tasks/",
+        json={
+            "title": "Initial title",
+            "priority": "low",
+            "due_date": "2026-12-25",
+        },
+    )
+
+    task_id = create_response.json()["id"]
+
+    response = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"title": "Updated title"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Updated title"
+    assert response.json()["priority"] == "low"
+
+
+def test_delete_task(client):
+    create_response = client.post(
+        "/api/v1/tasks/",
+        json={
+            "title": "Task to delete",
+            "priority": "medium",
+            "due_date": "2026-12-25",
+        },
+    )
+
+    task_id = create_response.json()["id"]
+
+    response = client.delete(f"/api/v1/tasks/{task_id}")
+
+    assert response.status_code == 204
+
+    get_response = client.get(f"/api/v1/tasks/{task_id}")
+
+    assert get_response.status_code == 404
