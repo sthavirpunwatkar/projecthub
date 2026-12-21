@@ -2,7 +2,7 @@
 from datetime import datetime
 
 from sqlalchemy import String, Boolean, DateTime, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
@@ -44,4 +44,9 @@ class User(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    tasks: Mapped[list["Task"]] = relationship(
+        back_populates="owner",
+        cascade="all, delete-orphan"
     )

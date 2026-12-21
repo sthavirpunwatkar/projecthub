@@ -1,9 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import String, Text, Date, DateTime, CheckConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import String, Text, Date, DateTime, CheckConstraint, func, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.user import User
 
 
 class Task(Base):
@@ -44,3 +45,11 @@ class Task(Base):
         server_default=func.now(),
         nullable=False,
     )
+
+    user_id: Mapped[int] = mapped_column(
+    ForeignKey("users.id", ondelete="CASCADE"),
+    nullable=False,
+    index=True,
+    )
+
+    owner: Mapped["User"] = relationship(back_populates="tasks")
