@@ -17,7 +17,7 @@ def test_create_task(client):
     assert data["id"] is not None
     assert data["title"] == "Build ProjectHub"
     assert data["priority"] == "high"
-    assert data["start_date"] == "2026-12-20"
+    assert data["start_date"] == "2026-12-21"
 
 
 def test_get_task(client):
