@@ -1,7 +1,7 @@
 
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import UserCreate
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 
 
 class UserService:
@@ -33,3 +33,19 @@ class UserService:
         }
 
         return self.repository.create(user_dict)
+
+    def authenticate_user(self, identifier: str, password: str):
+        identifier = identifier.strip()
+
+        user = self.repository.get_by_username_or_email(identifier)
+
+        if not user:
+            return None
+
+        if not verify_password(password, user.hashed_password):
+            return None
+
+        if not user.is_active:
+            return None
+
+        return user

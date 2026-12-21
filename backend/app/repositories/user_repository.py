@@ -1,5 +1,5 @@
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -29,4 +29,13 @@ class UserRepository:
 
     def get_by_username(self, username: str):
         statement = select(User).where(User.username == username)
+        return self.db.scalar(statement)
+
+    def get_by_username_or_email(self, identifier: str):
+        statement = select(User).where(
+            or_(
+                User.username == identifier,
+                User.email == identifier.lower(),
+            )
+        )
         return self.db.scalar(statement)
