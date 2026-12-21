@@ -10,6 +10,8 @@ from app.main import app
 from app.api.dependencies import get_db
 from app.core.database import Base
 from app.models.task import Task
+from app.core.security import create_access_token
+
 
 
 TEST_DATABASE_URL = "sqlite://"
@@ -51,3 +53,29 @@ def client(db_session):
         yield test_client
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def authenticated_client(client):
+    response = client.post(
+        "/api/v1/users/register",
+        json={
+            "username": "task_test_user",
+            "email": "task_test@example.com",
+            "password": "TestPassword@123",
+        },
+    )
+
+    assert response.status_code == 201
+
+    user_id = response.json()["id"]
+
+    token = create_access_token(
+        data={"sub": str(user_id)}
+    )
+
+    client.headers.update({
+        "Authorization": f"Bearer {token}"
+    })
+
+    return client

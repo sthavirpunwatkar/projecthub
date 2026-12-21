@@ -1,15 +1,15 @@
 from fastapi import APIRouter, HTTPException, status, Depends, Query
-from app.api.dependencies import get_task_service
+from app.api.dependencies import get_task_service, get_current_user
 from app.core.exceptions import TaskNotFoundException
 from app.schemas.task import TaskCreate,TaskUpdate, TaskResponse, TaskReplace
 from app.services.task_service import TaskService
 
 from typing import List,Literal
 
-router = APIRouter( 
-    prefix = "/tasks",
-    tags=['Tasks'],
-
+router = APIRouter(
+    prefix="/tasks",
+    tags=["Tasks"],
+    dependencies=[Depends(get_current_user)],
 )
 
 #Recieves the request -> FastAPI validates using TaskCreate -> pass the validate object to services -> return the result 
