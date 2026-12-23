@@ -13,6 +13,9 @@ from app.core.security import decode_access_token
 from app.repositories.user_repository import UserRepository
 from app.models.user import User
 
+from app.repositories.project_repository import ProjectRepository
+from app.services.project_service import ProjectService
+
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/v1/users/login"
 )
@@ -31,6 +34,11 @@ def get_task_service(
     repository = TaskRepository(db)
     return TaskService(repository)
 
+def get_project_service(
+    db: Session = Depends(get_db),
+) -> ProjectService:
+    repository = ProjectRepository(db)
+    return ProjectService(repository)
 
 
 def get_current_user(

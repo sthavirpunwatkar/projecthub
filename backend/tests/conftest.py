@@ -12,6 +12,8 @@ from app.core.database import Base
 from app.models.task import Task
 from app.core.security import create_access_token
 
+from app.models.project import Project
+from app.models.project_member import ProjectMember
 
 
 TEST_DATABASE_URL = "sqlite://"
@@ -79,3 +81,32 @@ def authenticated_client(client):
     })
 
     return client
+
+@pytest.fixture
+def user_factory(client):
+    def create_user(username: str):
+        response = client.post(
+            "/api/v1/users/register",
+            json={
+                "username": username,
+                "email": f"{username}@example.com",
+                "password": "TestPassword@123",
+            },
+        )
+
+        assert response.status_code == 201
+
+        user_id = response.json()["id"]
+
+        token = create_access_token(
+            data={"sub": str(user_id)}
+        )
+
+        return {
+            "id": user_id,
+            "headers": {
+                "Authorization": f"Bearer {token}"
+            },
+        }
+
+    return create_user

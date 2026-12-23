@@ -1,4 +1,5 @@
 from app.core.security import create_access_token
+import time
 
 def test_create_task(authenticated_client):
     response = authenticated_client.post(
@@ -18,7 +19,7 @@ def test_create_task(authenticated_client):
     assert data["id"] is not None
     assert data["title"] == "Build ProjectHub"
     assert data["priority"] == "high"
-    assert data["start_date"] == "2026-12-21"
+    assert data["start_date"] == time.strftime("%Y-%m-%d")
 
 
 def test_get_task(authenticated_client):
