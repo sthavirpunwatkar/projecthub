@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -11,6 +11,7 @@ from app.schemas.user import UserCreate, UserResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from app.schemas.token import Token
 from app.core.security import create_access_token
+from app.core import rate_limit
 from app.models.user import User
 
 
@@ -50,11 +51,24 @@ def register_user(
 
 @router.post("/login",response_model = Token)
 def login_user(
+    request: Request,
     form_data : OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
     repository = UserRepository(db)
     service = UserService(repository)
+
+    # Limited per client and account, and per client across accounts
+    client_host = request.client.host if request.client else "unknown"
+    account = form_data.username.strip().lower()
+    ticket = rate_limit.acquire(client_host, account)
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(rate_limit.WINDOW_SECONDS)},
+        )
 
     user = service.authenticate_user(
         identifier = form_data.username,
@@ -67,6 +81,8 @@ def login_user(
             detail="Incorrect Email or Password",
             headers={"WWW-Authenticate":"Bearer"},
         )
+
+    rate_limit.succeed(client_host, account, ticket)
 
     access_token = create_access_token(
         data = {"sub": str(user.id)}

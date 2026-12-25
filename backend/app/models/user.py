@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Boolean, DateTime, Index, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -48,10 +48,14 @@ class User(Base):
 
     tasks: Mapped[list["Task"]] = relationship(
         back_populates="owner",
-        cascade="all, delete-orphan"
+        foreign_keys="Task.user_id"
     )
 
     project_members: Mapped[list["ProjectMember"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan"
     )
+
+
+# The database also rejects usernames that differ only in case
+Index("uq_users_username_lower", func.lower(User.username), unique=True)

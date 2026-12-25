@@ -70,6 +70,7 @@ class TaskUpdate(BaseModel):
     start_date : date | None = None
     due_date : date | None = None
 
+    @field_validator("priority", mode="before")
     @classmethod
     def normalize_priority(cls, value):
         if isinstance(value, str):

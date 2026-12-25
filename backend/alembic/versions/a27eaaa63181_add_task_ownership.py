@@ -25,9 +25,10 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Integer(), nullable=True),
     )
 
-    # 2. Assign existing tasks to sthavir_dev (user ID 1)
+    # 2. Assign existing tasks to the earliest registered user
     op.execute(
-        "UPDATE tasks SET user_id = 1 WHERE user_id IS NULL"
+        "UPDATE tasks SET user_id = (SELECT MIN(id) FROM users) "
+        "WHERE user_id IS NULL"
     )
 
     # 3. Make user_id mandatory

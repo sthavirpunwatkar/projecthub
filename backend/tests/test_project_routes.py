@@ -362,4 +362,4 @@ def test_non_member_cannot_view_project_members(
         headers=outsider["headers"],
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 404

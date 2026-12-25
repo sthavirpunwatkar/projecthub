@@ -3,6 +3,7 @@ from app.api.v1 import api_router
 from fastapi.responses import JSONResponse
 from app.core.exceptions import TaskNotFoundException
 from fastapi.exceptions import RequestValidationError
+from fastapi.encoders import jsonable_encoder
 from typing import Any
 
 app = FastAPI(
@@ -35,6 +36,12 @@ async def validation_exception_handler(
     request: Request,
     exc: RequestValidationError,
 ):
+    # Never send submitted values (such as passwords) back to the client
+    details = [
+        {key: value for key, value in error.items() if key != "input"}
+        for error in exc.errors()
+    ]
+
     return JSONResponse(
         status_code=422,
         content={
@@ -42,7 +49,7 @@ async def validation_exception_handler(
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Request validation failed",
-                "details": exc.errors(),
+                "details": jsonable_encoder(details),
             },
         },
     )

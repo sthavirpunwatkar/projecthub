@@ -3,3 +3,6 @@ pythonpath = ["."]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
+# Fail on misspelled markers or unknown config, and on unexpected passes
+addopts = "--strict-markers --strict-config"
+xfail_strict = true

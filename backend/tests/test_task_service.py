@@ -1,35 +1,20 @@
 
 import pytest
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.core.database import Base
 from app.models.task import Task
 from app.repositories.task_repository import TaskRepository
+from app.repositories.project_repository import ProjectRepository
 from app.services.task_service import TaskService
+from app.services.project_service import ProjectService
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.models.user import User
+from datetime import date,timedelta
 
 
 
 @pytest.fixture
-def service():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-
-    TestingSessionLocal = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    Base.metadata.create_all(bind=engine)
-    db = TestingSessionLocal()
+def service(db_session):
+    db = db_session
 
     user = User(
         username="service_user",
@@ -41,59 +26,75 @@ def service():
     db.commit()
     db.refresh(user)
 
-    task_service = TaskService(TaskRepository(db))
+    # Create the project repository
+    project_repository = ProjectRepository(db)
 
-    yield task_service, user.id
+    # Create a project (the user becomes its owner)
+    project = project_repository.create(
+        project_data={"name": "Service Test Project"},
+        user_id=user.id,
+    )
 
-    db.close()
-    Base.metadata.drop_all(bind=engine)
-    engine.dispose()
+    # Create both services using the same database session
+    project_service = ProjectService(project_repository)
+
+    task_service = TaskService(
+        TaskRepository(db),
+        project_service,
+    )
+
+    yield task_service, user.id, project.id
+
 
 def test_create_task(service):
-    task_service, user_id = service
+    task_service, user_id, project_id = service
 
     task_data = TaskCreate(
         title="Build ProjectHub",
         priority="high",
-        due_date="2026-12-25",
+        due_date=date.today() + timedelta(days=7),
     )
 
-    task = task_service.create_task(task_data, user_id)
+    task = task_service.create_task(task_data, user_id, project_id)
 
     assert task.title == "Build ProjectHub"
     assert task.priority == "high"
     assert task.user_id == user_id
+    assert task.project_id ==project_id
 
 
 def test_update_task(service):
-    task_service, user_id = service
+    task_service, user_id , project_id = service
 
     task_data = TaskCreate(
         title="Initial title",
         priority="low",
-        due_date="2026-12-25",
+        due_date=date.today() + timedelta(days=7),
     )
 
-    task = task_service.create_task(task_data, user_id)
+    task = task_service.create_task(task_data, user_id, project_id)
 
     update_data = TaskUpdate(title="Updated title")
 
     updated_task = task_service.update_task(
         task.id,
+        project_id,
         user_id,
         update_data,
     )
 
     assert updated_task.title == "Updated title"
+    assert updated_task.priority == "low"
 
 
 def test_update_nonexistent_task(service):
-    task_service, user_id = service
+    task_service, user_id , project_id = service
 
     update_data = TaskUpdate(title="Updated title")
 
     result = task_service.update_task(
         999,
+        project_id,
         user_id,
         update_data,
     )

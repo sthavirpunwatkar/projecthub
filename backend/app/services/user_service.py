@@ -17,11 +17,7 @@ class UserService:
         if existing_email:
             raise ValueError("Email is already registered")
 
-        existing_username = self.repository.get_by_username(
-            user_data.username
-        )
-
-        if existing_username:
+        if self.repository.username_taken(user_data.username):
             raise ValueError("Username is already taken")
 
         hashed_password = hash_password(user_data.password)

@@ -40,7 +40,7 @@ class ProjectService:
         )
 
         if actor_membership is None:
-            raise PermissionError("You are not a project member")
+            raise LookupError("Project not found")
 
         # 3. Only owners and admins can add members
         if actor_membership.role not in ("owner", "admin"):
@@ -84,7 +84,7 @@ class ProjectService:
         )
 
         if membership is None:
-            raise PermissionError("You are not a project member")
+            raise LookupError("Project not found")
 
         return self.repository.get_members(project_id)
 
@@ -106,7 +106,7 @@ class ProjectService:
         )
 
         if actor_membership is None:
-            raise PermissionError("You are not a project member")
+            raise LookupError("Project not found")
 
         if actor_membership.role != "owner":
             raise PermissionError("Only the owner can change member roles")
@@ -144,7 +144,7 @@ class ProjectService:
         )
 
         if actor_membership is None:
-            raise PermissionError("You are not a project member")
+            raise LookupError("Project not found")
 
         if actor_membership.role != "owner":
             raise PermissionError("Only the owner can remove project members")
@@ -161,3 +161,19 @@ class ProjectService:
             raise ValueError("Project owner cannot be removed")
 
         self.repository.remove_member(target_membership)
+
+    def verify_project_membership(self, project_id: int, user_id: int):
+        project = self.repository.get_by_id(project_id)
+
+        if project is None:
+            raise LookupError("Project not found")
+
+        membership = self.repository.get_membership(
+            project_id,
+            user_id,
+        )
+
+        if membership is None:
+            raise LookupError("Project not found")
+
+        return membership

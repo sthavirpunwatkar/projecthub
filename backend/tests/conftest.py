@@ -1,47 +1,110 @@
+import os
+from pathlib import Path
 
 import pytest
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(BACKEND_DIR / ".env")
+
+TEST_DATABASE_URL = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://projecthub:projecthub_dev@localhost:5432/projecthub_test",
+)
+
+# The tests erase this database, so never accept any other kind of name
+_url = make_url(TEST_DATABASE_URL)
+if not (_url.database or "").endswith("_test"):
+    raise RuntimeError("TEST_DATABASE_URL must name a database ending in _test")
+
+# Must happen before the app (or Alembic) is imported
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.api.dependencies import get_db
-from app.core.database import Base
-from app.models.task import Task
+from app.core.database import SessionLocal, engine
 from app.core.security import create_access_token
-
-from app.models.project import Project
-from app.models.project_member import ProjectMember
+from app.core import rate_limit
 
 
-TEST_DATABASE_URL = "sqlite://"
+def _create_database_if_missing():
+    admin = create_engine(
+        _url.set(database="postgres"), isolation_level="AUTOCOMMIT"
+    )
 
-test_engine = create_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+    try:
+        with admin.connect() as connection:
+            exists = connection.scalar(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": _url.database},
+            )
+            if not exists:
+                connection.execute(text(f'CREATE DATABASE "{_url.database}"'))
+    finally:
+        admin.dispose()
 
-TestingSessionLocal = sessionmaker(
-    bind=test_engine,
-    autoflush=False,
-    autocommit=False,
-)
+
+def _empty_schema():
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+
+
+def _alembic_config() -> Config:
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    return config
+
+
+@pytest.fixture(scope="session")
+def migrated_database():
+    """Build the schema once, using the real migrations."""
+    _create_database_if_missing()
+    _empty_schema()
+    command.upgrade(_alembic_config(), "head")
 
 
 @pytest.fixture
-def db_session():
-    Base.metadata.create_all(bind=test_engine)
+def empty_database(migrated_database):
+    """For migration tests: start with nothing, then restore the schema."""
+    _empty_schema()
 
-    db = TestingSessionLocal()
+    try:
+        yield _alembic_config()
+    finally:
+        _empty_schema()
+        command.upgrade(_alembic_config(), "head")
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limit():
+    # Login limits are global, so don't let them leak between tests
+    rate_limit.clear()
+    yield
+    rate_limit.clear()
+
+
+@pytest.fixture
+def db_session(migrated_database):
+    db = SessionLocal()
 
     try:
         yield db
     finally:
         db.close()
-        Base.metadata.drop_all(bind=test_engine)
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "TRUNCATE tasks, project_members, projects, users "
+                    "RESTART IDENTITY CASCADE"
+                )
+            )
 
 
 @pytest.fixture
@@ -81,6 +144,7 @@ def authenticated_client(client):
     })
 
     return client
+
 
 @pytest.fixture
 def user_factory(client):

@@ -47,9 +47,32 @@ class Task(Base):
     )
 
     user_id: Mapped[int] = mapped_column(
-    ForeignKey("users.id", ondelete="CASCADE"),
-    nullable=False,
-    index=True,
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
     )
 
-    owner: Mapped["User"] = relationship(back_populates="tasks")
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    assigned_to: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    owner: Mapped["User"] = relationship(
+        back_populates="tasks",
+        foreign_keys=[user_id],
+    )
+
+    project: Mapped["Project"] = relationship(
+        back_populates="tasks",
+    )
+
+    assignee: Mapped["User | None"] = relationship(
+        foreign_keys=[assigned_to],
+    )

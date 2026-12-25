@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
@@ -80,7 +81,18 @@ class ProjectRepository:
         )
 
         self.db.add(membership)
-        self.db.commit()
+
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+
+            # Another request added the same user first
+            if self.get_membership(project_id, user_id):
+                raise ValueError("User is already a project member")
+
+            raise
+
         self.db.refresh(membership)
 
         return membership

@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, or_
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -31,11 +31,16 @@ class UserRepository:
         statement = select(User).where(User.username == username)
         return self.db.scalar(statement)
 
-    def get_by_username_or_email(self, identifier: str):
-        statement = select(User).where(
-            or_(
-                User.username == identifier,
-                User.email == identifier.lower(),
-            )
+    def username_taken(self, username: str) -> bool:
+        # "Alice" and "alice" count as the same username
+        statement = select(User.id).where(
+            func.lower(User.username) == func.lower(username)
         )
-        return self.db.scalar(statement)
+        return self.db.scalars(statement).first() is not None
+
+    def get_by_username_or_email(self, identifier: str):
+        # Usernames can't contain "@", so an identifier with one is an email
+        if "@" in identifier:
+            return self.get_by_email(identifier.lower())
+
+        return self.get_by_username(identifier)

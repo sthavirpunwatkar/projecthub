@@ -31,8 +31,15 @@ def get_db() -> Generator[Session, None, None]:
 def get_task_service(
     db: Session = Depends(get_db),
 ) -> TaskService:
-    repository = TaskRepository(db)
-    return TaskService(repository)
+    task_repository = TaskRepository(db)
+    project_repository = ProjectRepository(db)
+
+    project_service = ProjectService(project_repository)
+
+    return TaskService(
+        task_repository,
+        project_service,
+    )
 
 def get_project_service(
     db: Session = Depends(get_db),
