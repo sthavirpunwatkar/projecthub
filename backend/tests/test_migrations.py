@@ -88,6 +88,19 @@ def test_existing_tasks_move_to_personal_projects(empty_database):
     assert _rows("SELECT count(*) FROM projects") == [(2,)]
 
 
+def test_existing_tasks_get_todo_status(empty_database):
+    command.upgrade(empty_database, "cf94ba91019e")
+    _add_user(1, "ann")
+    _execute(
+        "INSERT INTO tasks (title, priority, start_date, due_date) "
+        "VALUES ('Old task', 'low', '2026-01-01', '2026-01-02')"
+    )
+
+    command.upgrade(empty_database, "head")
+
+    assert _rows("SELECT title, status FROM tasks") == [("Old task", "todo")]
+
+
 def test_username_migration_reports_case_duplicates(empty_database):
     command.upgrade(empty_database, "2e858a9f8431")
     _add_user(1, "Alice")

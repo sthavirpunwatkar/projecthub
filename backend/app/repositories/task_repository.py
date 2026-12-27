@@ -2,6 +2,7 @@
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from app.models.project_member import ProjectMember
 from app.models.task import Task
 
 
@@ -28,11 +29,20 @@ class TaskRepository:
 
         return task
 
-    def get_by_id(self, task_id: int, project_id: int):
+    def get_by_id(
+        self,
+        task_id: int,
+        project_id: int,
+        for_update: bool = False,
+    ):
         statement = select(Task).where(
             Task.id == task_id,
             Task.project_id == project_id,
         )
+
+        if for_update:
+            # Lock the row until commit, so status changes run one at a time
+            statement = statement.with_for_update()
 
         return self.db.scalar(statement)
 
@@ -44,6 +54,7 @@ class TaskRepository:
         priority=None,
         sort_by="created_at",
         order="desc",
+        status=None,
     ):
         statement = select(Task).where(
             Task.project_id == project_id
@@ -52,6 +63,11 @@ class TaskRepository:
         if priority:
             statement = statement.where(
                 Task.priority == priority
+            )
+
+        if status:
+            statement = statement.where(
+                Task.status == status
             )
 
         if sort_by == "priority":
@@ -72,6 +88,25 @@ class TaskRepository:
         )
 
         statement = statement.offset(skip).limit(limit)
+
+        return list(self.db.scalars(statement).all())
+
+    def get_assigned_to(self, user_id: int, skip: int, limit: int):
+        statement = (
+            select(Task)
+            # Only projects the user still belongs to
+            .join(
+                ProjectMember,
+                ProjectMember.project_id == Task.project_id,
+            )
+            .where(
+                ProjectMember.user_id == user_id,
+                Task.assigned_to == user_id,
+            )
+            .order_by(Task.due_date.asc(), Task.id.asc())
+            .offset(skip)
+            .limit(limit)
+        )
 
         return list(self.db.scalars(statement).all())
 
@@ -107,6 +142,22 @@ class TaskRepository:
 
         for key, value in task_data.items():
             setattr(task, key, value)
+
+        self.db.commit()
+        self.db.refresh(task)
+
+        return task
+
+    def set_assignee(self, task: Task, user_id: int | None):
+        task.assigned_to = user_id
+
+        self.db.commit()
+        self.db.refresh(task)
+
+        return task
+
+    def set_status(self, task: Task, status: str):
+        task.status = status
 
         self.db.commit()
         self.db.refresh(task)

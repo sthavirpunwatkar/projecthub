@@ -16,6 +16,10 @@ class Task(Base):
             name="check_task_priority",
         ),
         CheckConstraint(
+            "status IN ('todo', 'in_progress', 'in_review', 'completed')",
+            name="check_task_status",
+        ),
+        CheckConstraint(
             "due_date >= start_date",
             name="check_task_dates",
         ),
@@ -34,6 +38,13 @@ class Task(Base):
         String(10),
         nullable=False,
         default="medium",
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="todo",
+        server_default="todo",
     )
 
     start_date: Mapped[date] = mapped_column(Date, nullable=False)

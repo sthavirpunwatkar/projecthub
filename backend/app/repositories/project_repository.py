@@ -1,9 +1,10 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
 from app.models.project_member import ProjectMember
+from app.models.task import Task
 from app.models.user import User
 
 class ProjectRepository:
@@ -101,8 +102,12 @@ class ProjectRepository:
     self,
     membership: ProjectMember,
     role: str,
+    unassign_tasks: bool = False,
     ):
         membership.role = role
+
+        if unassign_tasks:
+            self._unassign_tasks(membership.project_id, membership.user_id)
 
         self.db.commit()
         self.db.refresh(membership)
@@ -110,5 +115,17 @@ class ProjectRepository:
         return membership
 
     def remove_member(self, membership: ProjectMember):
+        self._unassign_tasks(membership.project_id, membership.user_id)
         self.db.delete(membership)
         self.db.commit()
+
+    def _unassign_tasks(self, project_id: int, user_id: int):
+        # No commit here: the caller saves this with the membership change
+        self.db.execute(
+            update(Task)
+            .where(
+                Task.project_id == project_id,
+                Task.assigned_to == user_id,
+            )
+            .values(assigned_to=None)
+        )

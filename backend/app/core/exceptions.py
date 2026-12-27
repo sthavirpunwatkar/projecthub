@@ -3,3 +3,8 @@ class TaskNotFoundException(Exception):
         self.task_id = task_id
         self.message = f"Task with ID {task_id} not found"
         super().__init__(self.message)
+
+
+class InvalidStatusTransition(Exception):
+    def __init__(self, current: str, new: str):
+        super().__init__(f"Cannot move a task from '{current}' to '{new}'")

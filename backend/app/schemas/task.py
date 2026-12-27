@@ -8,6 +8,9 @@ from pydantic import (
     model_validator,
 )
 
+TaskStatus = Literal["todo", "in_progress", "in_review", "completed"]
+
+
 #validate incoming task data
 class TaskCreate(BaseModel):
     model_config = ConfigDict(
@@ -98,9 +101,26 @@ class TaskResponse(BaseModel):
     title: str
     description : str | None=None
     priority: Literal["low", "medium", "high"]
+    status: TaskStatus
     start_date : date
     due_date : date
     created_at : datetime
+    assigned_to : int | None = None
+
+class AssignedTaskResponse(TaskResponse):
+    # This list spans projects, and other task routes need the project ID
+    project_id : int
+
+class TaskAssign(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Required on purpose: null means unassign, an empty body is an error
+    user_id: int | None = Field(gt=0, le=2_147_483_647)
+
+class TaskStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: TaskStatus
 
 class TaskReplace(TaskCreate):
     pass

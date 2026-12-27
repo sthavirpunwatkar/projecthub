@@ -125,6 +125,8 @@ class ProjectService:
         return self.repository.update_member_role(
             membership=target_membership,
             role=role,
+            # Viewers can't be assignees, so give up their tasks
+            unassign_tasks=role == "viewer",
         )
 
     def remove_project_member(
@@ -161,6 +163,15 @@ class ProjectService:
             raise ValueError("Project owner cannot be removed")
 
         self.repository.remove_member(target_membership)
+
+    def can_be_assigned(self, project_id: int, user_id: int) -> bool:
+        membership = self.repository.get_membership(project_id, user_id)
+
+        return (
+            membership is not None
+            and membership.role != "viewer"
+            and membership.user.is_active
+        )
 
     def verify_project_membership(self, project_id: int, user_id: int):
         project = self.repository.get_by_id(project_id)

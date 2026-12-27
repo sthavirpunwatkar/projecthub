@@ -78,7 +78,7 @@ an `Authorization: Bearer <token>` header.
 | Users    | `POST /users/register`, `POST /users/login`, `GET /users/me` |
 | Projects | `POST /projects/`, `GET /projects/{id}`                 |
 | Members  | `GET`, `POST /projects/{id}/members`; `PATCH`, `DELETE /projects/{id}/members/{user_id}` |
-| Tasks    | `GET`, `POST /tasks/`; `GET`, `PATCH`, `PUT`, `DELETE /tasks/{task_id}` (all take `?project_id=`) |
+| Tasks    | `GET`, `POST /tasks/`; `GET`, `PATCH`, `PUT`, `DELETE /tasks/{task_id}` (all take `?project_id=`); `PATCH /tasks/{task_id}/assignee`; `GET /tasks/assigned-to-me` |
 
 ## Project roles
 
