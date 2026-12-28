@@ -1,7 +1,7 @@
 from fastapi import FastAPI,Request
 from app.api.v1 import api_router
 from fastapi.responses import JSONResponse
-from app.core.exceptions import TaskNotFoundException
+from app.core.exceptions import TaskNotFoundException, CommentNotFoundException
 from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from typing import Any
@@ -26,6 +26,23 @@ async def task_not_found_handler(
             "success": False,
             "error": {
                 "code": "TASK_NOT_FOUND",
+                "message": exc.message,
+            },
+        },
+    )
+
+
+@app.exception_handler(CommentNotFoundException)
+async def comment_not_found_handler(
+    request: Request,
+    exc: CommentNotFoundException,
+):
+    return JSONResponse(
+        status_code=404,
+        content={
+            "success": False,
+            "error": {
+                "code": "COMMENT_NOT_FOUND",
                 "message": exc.message,
             },
         },

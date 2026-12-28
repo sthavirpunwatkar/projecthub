@@ -14,7 +14,9 @@ from app.repositories.user_repository import UserRepository
 from app.models.user import User
 
 from app.repositories.project_repository import ProjectRepository
+from app.repositories.comment_repository import CommentRepository
 from app.services.project_service import ProjectService
+from app.services.comment_service import CommentService
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/v1/users/login"
@@ -46,6 +48,20 @@ def get_project_service(
 ) -> ProjectService:
     repository = ProjectRepository(db)
     return ProjectService(repository)
+
+
+def get_comment_service(
+    db: Session = Depends(get_db),
+) -> CommentService:
+    comment_repository = CommentRepository(db)
+    task_repository = TaskRepository(db)
+    project_repository = ProjectRepository(db)
+    project_service = ProjectService(project_repository)
+    return CommentService(
+        comment_repository,
+        task_repository,
+        project_service,
+    )
 
 
 def get_current_user(

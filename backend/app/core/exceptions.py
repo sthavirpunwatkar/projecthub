@@ -5,6 +5,13 @@ class TaskNotFoundException(Exception):
         super().__init__(self.message)
 
 
+class CommentNotFoundException(Exception):
+    def __init__(self, comment_id: int):
+        self.comment_id = comment_id
+        self.message = f"Comment with ID {comment_id} not found"
+        super().__init__(self.message)
+
+
 class InvalidStatusTransition(Exception):
     def __init__(self, current: str, new: str):
         super().__init__(f"Cannot move a task from '{current}' to '{new}'")
