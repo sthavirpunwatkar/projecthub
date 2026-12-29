@@ -45,7 +45,7 @@ class TaskRepository:
         )
 
         if for_update:
-            # Lock the row until commit, so status changes run one at a time
+            # Lock the row until commit, so status and assignee changes run one at a time
             statement = statement.with_for_update().execution_options(
                 populate_existing=True
             )
