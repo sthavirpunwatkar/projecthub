@@ -42,9 +42,12 @@ uvicorn app.main:app --reload
 
 | Name           | Required | Purpose                              |
 | -------------- | -------- | ------------------------------------ |
-| `SECRET_KEY`   | Yes      | Signs login tokens                   |
-| `DATABASE_URL` | Yes      | SQLAlchemy connection string         |
-| `SQL_ECHO`     | No       | `true` logs SQL, with values hidden  |
+| `SECRET_KEY`            | Yes      | Signs login tokens                                                                      |
+| `DATABASE_URL`          | Yes      | SQLAlchemy connection string                                                            |
+| `SQL_ECHO`              | No       | `true` logs SQL, with values hidden                                                     |
+| `UPLOAD_DIR`            | No       | Attachment storage directory (blank defaults to `backend/uploads`; relative paths resolve against `backend/`) |
+| `MAX_UPLOAD_SIZE_BYTES` | No       | Max size per uploaded file in bytes (default `10485760`, must be positive)              |
+| `MAX_FILES_PER_UPLOAD`  | No       | Max files per upload request (default `10`, must be positive)                           |
 
 ## Tests
 
@@ -80,6 +83,7 @@ an `Authorization: Bearer <token>` header.
 | Members  | `GET`, `POST /projects/{id}/members`; `PATCH`, `DELETE /projects/{id}/members/{user_id}` |
 | Tasks    | `GET`, `POST /tasks/`; `GET`, `PATCH`, `PUT`, `DELETE /tasks/{task_id}` (all take `?project_id=`); `PATCH /tasks/{task_id}/assignee`; `GET /tasks/assigned-to-me` |
 | Notifications | `GET /notifications` (`?unread_only=`); `GET /notifications/unread-count`; `PATCH /notifications/read-all`; `GET`, `DELETE /notifications/{notification_id}`; `PATCH /notifications/{notification_id}/read` |
+| Attachments   | `POST`, `GET /tasks/{task_id}/attachments`; `GET`, `DELETE /attachments/{attachment_id}`; `GET /attachments/{attachment_id}/download` |
 
 ## Project roles
 
@@ -87,6 +91,8 @@ an `Authorization: Bearer <token>` header.
 | ----------------------- | :---: | :---: | :----: | :----: |
 | View project and tasks  |  Yes  |  Yes  |  Yes   |  Yes   |
 | Create and edit tasks   |  Yes  |  Yes  |  Yes   |   No   |
+| Upload attachments      |  Yes  |  Yes  |  Yes   |   No   |
+| Delete attachments      |  Yes  |  Yes  |  Own   |   No   |
 | Add members             |  Yes  | Yes*  |   No   |   No   |
 | Change or remove members|  Yes  |  No   |   No   |   No   |
 
@@ -99,5 +105,8 @@ Non-members get `404 Project not found`.
 - Failed logins are limited in memory, per process. Use a shared store if
   you run several workers.
 - Behind a reverse proxy, configure Uvicorn's `--proxy-headers` and
-  `--forwarded-allow-ips`, or all users may share one login limit.
+  `--forwarded-allow-ips`, or all users may share one login limit, and set a
+  request-body size limit to cap multipart upload buffering before auth.
+- Deleting a task or project cascades attachment database rows only; files
+  stored in `UPLOAD_DIR` are not swept automatically in v1.
 - The database password in `docker-compose.yml` is for local use only.
