@@ -12,6 +12,13 @@ class CommentNotFoundException(Exception):
         super().__init__(self.message)
 
 
+class NotificationNotFoundException(Exception):
+    def __init__(self, notification_id: int):
+        self.notification_id = notification_id
+        self.message = f"Notification with ID {notification_id} not found"
+        super().__init__(self.message)
+
+
 class InvalidStatusTransition(Exception):
     def __init__(self, current: str, new: str):
         super().__init__(f"Cannot move a task from '{current}' to '{new}'")

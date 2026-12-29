@@ -3,9 +3,11 @@ import pytest
 
 from app.models.task import Task
 from app.repositories.activity_log_repository import ActivityLogRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.task_repository import TaskRepository
 from app.repositories.project_repository import ProjectRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.notification_service import NotificationService
 from app.services.task_service import TaskService
 from app.services.project_service import ProjectService
 from app.schemas.task import TaskCreate, TaskUpdate
@@ -39,12 +41,16 @@ def service(db_session):
 
     # Create both services using the same database session
     activity_log_service = ActivityLogService(ActivityLogRepository(db))
-    project_service = ProjectService(project_repository, activity_log_service)
+    notification_service = NotificationService(NotificationRepository(db))
+    project_service = ProjectService(
+        project_repository, activity_log_service, notification_service
+    )
 
     task_service = TaskService(
         TaskRepository(db),
         project_service,
         activity_log_service,
+        notification_service,
     )
 
     yield task_service, user.id, project.id

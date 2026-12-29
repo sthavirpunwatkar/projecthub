@@ -101,7 +101,7 @@ def db_session(migrated_database):
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "TRUNCATE tasks, project_members, projects, users "
+                    "TRUNCATE notifications, tasks, project_members, projects, users "
                     "RESTART IDENTITY CASCADE"
                 )
             )
