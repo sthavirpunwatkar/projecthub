@@ -4,8 +4,16 @@ from collections.abc import Generator
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import (
+    MAX_FILES_PER_UPLOAD,
+    MAX_UPLOAD_SIZE_BYTES,
+    UPLOAD_DIR,
+)
 from app.core.database import SessionLocal
+from app.core.storage import FileStorage, LocalFileStorage
+from app.repositories.attachment_repository import AttachmentRepository
 from app.repositories.task_repository import TaskRepository
+from app.services.attachment_service import AttachmentService
 from app.services.task_service import TaskService
 from fastapi.security import OAuth2PasswordBearer
 
@@ -44,6 +52,32 @@ def get_notification_service(
     db: Session = Depends(get_db),
 ) -> NotificationService:
     return NotificationService(NotificationRepository(db))
+
+
+def get_file_storage() -> FileStorage:
+    return LocalFileStorage(UPLOAD_DIR)
+
+
+def get_attachment_service(
+    db: Session = Depends(get_db),
+    storage: FileStorage = Depends(get_file_storage),
+) -> AttachmentService:
+    attachment_repository = AttachmentRepository(db)
+    task_repository = TaskRepository(db)
+    project_repository = ProjectRepository(db)
+    activity_log_service = ActivityLogService(ActivityLogRepository(db))
+    notification_service = NotificationService(NotificationRepository(db))
+    project_service = ProjectService(
+        project_repository, activity_log_service, notification_service
+    )
+    return AttachmentService(
+        repository=attachment_repository,
+        task_repository=task_repository,
+        project_service=project_service,
+        storage=storage,
+        max_file_size=MAX_UPLOAD_SIZE_BYTES,
+        max_files=MAX_FILES_PER_UPLOAD,
+    )
 
 
 def get_task_service(

@@ -266,7 +266,13 @@ class ProjectService:
             and membership.user.is_active
         )
 
-    def verify_project_membership(self, project_id: int, user_id: int):
+    def verify_project_membership(
+        self,
+        project_id: int,
+        user_id: int,
+        *,
+        for_share: bool = False,
+    ):
         project = self.repository.get_by_id(project_id)
 
         if project is None:
@@ -275,6 +281,7 @@ class ProjectService:
         membership = self.repository.get_membership(
             project_id,
             user_id,
+            for_share=for_share,
         )
 
         if membership is None:

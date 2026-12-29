@@ -2,6 +2,7 @@ from fastapi import FastAPI,Request
 from app.api.v1 import api_router
 from fastapi.responses import JSONResponse
 from app.core.exceptions import (
+    AttachmentNotFoundException,
     CommentNotFoundException,
     NotificationNotFoundException,
     TaskNotFoundException,
@@ -64,6 +65,23 @@ async def notification_not_found_handler(
             "success": False,
             "error": {
                 "code": "NOTIFICATION_NOT_FOUND",
+                "message": exc.message,
+            },
+        },
+    )
+
+
+@app.exception_handler(AttachmentNotFoundException)
+async def attachment_not_found_handler(
+    request: Request,
+    exc: AttachmentNotFoundException,
+):
+    return JSONResponse(
+        status_code=404,
+        content={
+            "success": False,
+            "error": {
+                "code": "ATTACHMENT_NOT_FOUND",
                 "message": exc.message,
             },
         },

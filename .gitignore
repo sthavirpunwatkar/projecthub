@@ -14,5 +14,8 @@ dist/
 .vscode/
 .idea/
 
+# Uploads
+backend/uploads/
+
 # OS
 .DS_Store

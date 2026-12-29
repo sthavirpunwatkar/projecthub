@@ -8,7 +8,7 @@ from app.schemas.comment import CommentCreate, CommentUpdate
 from app.services.notification_service import NotificationService
 from app.services.project_service import ProjectService
 
-# Project roles that may delete other people's comments
+# Project roles that may delete other people's comments and attachments
 MODERATOR_ROLES = {"owner", "admin"}
 
 
