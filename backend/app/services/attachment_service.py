@@ -14,10 +14,10 @@ from app.core.storage import FileStorage
 from app.models.attachment import TaskAttachment
 from app.repositories.attachment_repository import AttachmentRepository
 from app.repositories.task_repository import TaskRepository
+from app.services.comment_service import MODERATOR_ROLES
 from app.services.project_service import ProjectService
 
 logger = logging.getLogger(__name__)
-MODERATOR_ROLES = {"owner", "admin"}
 MAX_FILENAME_LENGTH = 255
 # Strip ASCII/C1 control chars, Unicode bidi overrides, quotes and semicolons
 _UNSAFE_CHARS_RE = re.compile(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069";]')

@@ -19,7 +19,7 @@ router = APIRouter(tags=["Attachments"])
 def _content_disposition(filename: str) -> str:
     ext = Path(filename).suffix
     ascii_name = filename.encode("ascii", "ignore").decode("ascii").strip()
-    if not Path(ascii_name).stem.strip() or ascii_name == ext:
+    if ascii_name != filename:
         ascii_name = f"download{ext}"
     encoded = quote(filename, safe="")
     return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded}"
@@ -46,7 +46,7 @@ def upload_attachments(
 ):
     try:
         return service.upload_attachments(task_id, current_user.id, files)
-    except (PermissionError, LookupError) as error:
+    except PermissionError as error:
         handle_project_error(error)
     except FileSizeLimitError as error:
         raise HTTPException(status_code=413, detail=str(error))

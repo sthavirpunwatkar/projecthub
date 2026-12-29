@@ -701,14 +701,21 @@ def test_sanitize_filename_strips_bidi_and_c1_and_rejects_long_ext():
         sanitize_filename("a." + "x" * 300)
 
 
+@pytest.mark.parametrize(
+    ("original_name", "expected_encoded"),
+    [
+        ("日本語.pdf", "%E6%97%A5%E6%9C%AC%E8%AA%9E.pdf"),
+        ("café.pdf", "caf%C3%A9.pdf"),
+    ],
+)
 def test_download_non_ascii_filename_uses_safe_fallback_and_no_store(
-    client, team
+    client, team, original_name, expected_encoded
 ):
     created = _upload(
         client,
         team["task_id"],
         team["owner"]["headers"],
-        [("files", ("日本語.pdf", b"%PDF-1.4", "application/pdf"))],
+        [("files", (original_name, b"%PDF-1.4", "application/pdf"))],
     ).json()[0]
 
     dl = client.get(
@@ -718,7 +725,7 @@ def test_download_non_ascii_filename_uses_safe_fallback_and_no_store(
     assert dl.status_code == 200
     assert dl.headers["cache-control"] == "private, no-store"
     assert 'filename="download.pdf"' in dl.headers["content-disposition"]
-    assert "filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E.pdf" in dl.headers[
+    assert f"filename*=UTF-8''{expected_encoded}" in dl.headers[
         "content-disposition"
     ]
 
