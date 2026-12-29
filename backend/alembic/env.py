@@ -10,6 +10,7 @@ from app.core.database import Base
 from app.models import (
     activity_log,
     comment,
+    notification,
     project,
     project_member,
     task,

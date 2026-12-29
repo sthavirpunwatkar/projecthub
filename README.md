@@ -79,6 +79,7 @@ an `Authorization: Bearer <token>` header.
 | Projects | `POST /projects/`, `GET /projects/{id}`                 |
 | Members  | `GET`, `POST /projects/{id}/members`; `PATCH`, `DELETE /projects/{id}/members/{user_id}` |
 | Tasks    | `GET`, `POST /tasks/`; `GET`, `PATCH`, `PUT`, `DELETE /tasks/{task_id}` (all take `?project_id=`); `PATCH /tasks/{task_id}/assignee`; `GET /tasks/assigned-to-me` |
+| Notifications | `GET /notifications` (`?unread_only=`); `GET /notifications/unread-count`; `PATCH /notifications/read-all`; `GET`, `DELETE /notifications/{notification_id}`; `PATCH /notifications/{notification_id}/read` |
 
 ## Project roles
 

@@ -14,9 +14,11 @@ from app.repositories.user_repository import UserRepository
 from app.models.user import User
 
 from app.repositories.activity_log_repository import ActivityLogRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.comment_repository import CommentRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.notification_service import NotificationService
 from app.services.project_service import ProjectService
 from app.services.comment_service import CommentService
 
@@ -38,19 +40,29 @@ def get_activity_log_service(
     return ActivityLogService(ActivityLogRepository(db))
 
 
+def get_notification_service(
+    db: Session = Depends(get_db),
+) -> NotificationService:
+    return NotificationService(NotificationRepository(db))
+
+
 def get_task_service(
     db: Session = Depends(get_db),
 ) -> TaskService:
     task_repository = TaskRepository(db)
     project_repository = ProjectRepository(db)
     activity_log_service = ActivityLogService(ActivityLogRepository(db))
+    notification_service = NotificationService(NotificationRepository(db))
 
-    project_service = ProjectService(project_repository, activity_log_service)
+    project_service = ProjectService(
+        project_repository, activity_log_service, notification_service
+    )
 
     return TaskService(
         task_repository,
         project_service,
         activity_log_service,
+        notification_service,
     )
 
 def get_project_service(
@@ -58,7 +70,10 @@ def get_project_service(
 ) -> ProjectService:
     repository = ProjectRepository(db)
     activity_log_service = ActivityLogService(ActivityLogRepository(db))
-    return ProjectService(repository, activity_log_service)
+    notification_service = NotificationService(NotificationRepository(db))
+    return ProjectService(
+        repository, activity_log_service, notification_service
+    )
 
 
 def get_comment_service(
@@ -68,11 +83,15 @@ def get_comment_service(
     task_repository = TaskRepository(db)
     project_repository = ProjectRepository(db)
     activity_log_service = ActivityLogService(ActivityLogRepository(db))
-    project_service = ProjectService(project_repository, activity_log_service)
+    notification_service = NotificationService(NotificationRepository(db))
+    project_service = ProjectService(
+        project_repository, activity_log_service, notification_service
+    )
     return CommentService(
         comment_repository,
         task_repository,
         project_service,
+        notification_service,
     )
 
 

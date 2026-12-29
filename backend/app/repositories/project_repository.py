@@ -1,6 +1,6 @@
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.project import Project
 from app.models.project_member import ProjectMember
@@ -51,11 +51,30 @@ class ProjectRepository:
         )
         return self.db.scalar(statement) 
 
-    def get_membership(self, project_id: int, user_id: int):
+    def get_membership(
+        self,
+        project_id: int,
+        user_id: int,
+        *,
+        for_update: bool = False,
+        for_share: bool = False,
+    ):
         statement = select(ProjectMember).where(
             ProjectMember.project_id == project_id,
             ProjectMember.user_id == user_id,
         )
+
+        if for_update:
+            statement = statement.with_for_update().execution_options(
+                populate_existing=True
+            )
+        elif for_share:
+            statement = (
+                statement.with_for_update(read=True, of=ProjectMember)
+                .options(joinedload(ProjectMember.user))
+                .execution_options(populate_existing=True)
+            )
+
         return self.db.scalar(statement)
 
 
@@ -109,19 +128,21 @@ class ProjectRepository:
     unassign_tasks: bool = False,
     ):
         membership.role = role
+        self.db.flush()
 
         if unassign_tasks:
             self._unassign_tasks(membership.project_id, membership.user_id)
 
-        self.db.flush()
         self.db.refresh(membership)
 
         return membership
 
     def remove_member(self, membership: ProjectMember):
-        self._unassign_tasks(membership.project_id, membership.user_id)
+        project_id = membership.project_id
+        user_id = membership.user_id
         self.db.delete(membership)
         self.db.flush()
+        self._unassign_tasks(project_id, user_id)
 
     def _unassign_tasks(self, project_id: int, user_id: int):
         # No commit here: the caller saves this with the membership change

@@ -1,6 +1,7 @@
 from app.repositories.project_repository import ProjectRepository
 from app.schemas.project import ProjectCreate
 from app.services.activity_log_service import ActivityLogService
+from app.services.notification_service import NotificationService
 
 
 class ProjectService:
@@ -8,9 +9,11 @@ class ProjectService:
         self,
         repository: ProjectRepository,
         activity_log_service: ActivityLogService,
+        notification_service: NotificationService,
     ):
         self.repository = repository
         self.activity_log_service = activity_log_service
+        self.notification_service = notification_service
 
     def create_project(self, project_data: ProjectCreate, user_id: int):
         project_dict = project_data.model_dump()
@@ -83,6 +86,14 @@ class ProjectService:
             action="member_added",
             after={"user_id": user_id, "role": role},
         )
+        self.notification_service.notify_member_added(
+            project_id=project_id,
+            project_name=project.name,
+            membership_id=membership.id,
+            actor_id=actor_id,
+            member_user_id=user_id,
+            role=role,
+        )
         self.repository.commit()
 
         return membership
@@ -146,6 +157,7 @@ class ProjectService:
         target_membership = self.repository.get_membership(
             project_id,
             user_id,
+            for_update=True,
         )
 
         if target_membership is None:
@@ -172,6 +184,15 @@ class ProjectService:
             action="member_role_changed",
             before={"user_id": user_id, "role": old_role},
             after={"user_id": user_id, "role": role},
+        )
+        self.notification_service.notify_member_role_changed(
+            project_id=project_id,
+            project_name=project.name,
+            membership_id=membership.id,
+            actor_id=actor_id,
+            member_user_id=user_id,
+            old_role=old_role,
+            new_role=role,
         )
         self.repository.commit()
 
@@ -202,6 +223,7 @@ class ProjectService:
         target_membership = self.repository.get_membership(
             project_id,
             user_id,
+            for_update=True,
         )
 
         if target_membership is None:
@@ -222,10 +244,21 @@ class ProjectService:
             action="member_removed",
             before={"user_id": user_id, "role": old_role},
         )
+        self.notification_service.notify_member_removed(
+            project_id=project_id,
+            project_name=project.name,
+            membership_id=membership_id,
+            actor_id=actor_id,
+            member_user_id=user_id,
+        )
         self.repository.commit()
 
     def can_be_assigned(self, project_id: int, user_id: int) -> bool:
-        membership = self.repository.get_membership(project_id, user_id)
+        membership = self.repository.get_membership(
+            project_id,
+            user_id,
+            for_share=True,
+        )
 
         return (
             membership is not None

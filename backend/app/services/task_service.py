@@ -1,6 +1,7 @@
 from app.core.exceptions import InvalidStatusTransition
 from app.repositories.task_repository import TaskRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.notification_service import NotificationService
 from app.services.project_service import ProjectService
 from app.schemas.task import TaskCreate, TaskStatus, TaskUpdate
 
@@ -45,10 +46,12 @@ class TaskService:
         repository: TaskRepository,
         project_service: ProjectService,
         activity_log_service: ActivityLogService,
+        notification_service: NotificationService,
     ):
         self.repository = repository
         self.project_service = project_service
         self.activity_log_service = activity_log_service
+        self.notification_service = notification_service
 
     def _check_project_access(
         self,
@@ -237,9 +240,7 @@ class TaskService:
     ):
         self._check_project_access(project_id, user_id, write=True)
 
-        task = self.repository.get_by_id(task_id, project_id)
-
-        if task is None:
+        if self.repository.get_by_id(task_id, project_id) is None:
             return None
 
         # One message for every reason, so user IDs can't be probed
@@ -247,6 +248,11 @@ class TaskService:
             project_id, assignee_id
         ):
             raise ValueError("User cannot be assigned to tasks in this project")
+
+        task = self.repository.get_by_id(task_id, project_id, for_update=True)
+
+        if task is None:
+            return None
 
         old_assignee = task.assigned_to
         if old_assignee == assignee_id:
@@ -261,6 +267,14 @@ class TaskService:
             action="task_assigned",
             before={"assigned_to": old_assignee},
             after={"assigned_to": assignee_id},
+        )
+        self.notification_service.notify_task_assignment_changed(
+            project_id=project_id,
+            task_id=task.id,
+            task_title=task.title,
+            actor_id=user_id,
+            previous_assignee_id=old_assignee,
+            new_assignee_id=assignee_id,
         )
         self.repository.commit()
 
@@ -299,6 +313,16 @@ class TaskService:
             action="task_status_changed",
             before={"status": old_status},
             after={"status": new_status},
+        )
+        self.notification_service.notify_task_status_changed(
+            project_id=project_id,
+            task_id=task.id,
+            task_title=task.title,
+            actor_id=user_id,
+            task_owner_id=task.user_id,
+            task_assignee_id=task.assigned_to,
+            old_status=old_status,
+            new_status=new_status,
         )
         self.repository.commit()
 

@@ -9,6 +9,10 @@ class CommentRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def commit(self):
+        # create() only flushes so comments commit atomically with notifications
+        self.db.commit()
+
     def create(self, content: str, task_id: int, user_id: int):
         comment = Comment(
             content=content,
@@ -17,7 +21,7 @@ class CommentRepository:
         )
 
         self.db.add(comment)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(comment)
 
         return comment
