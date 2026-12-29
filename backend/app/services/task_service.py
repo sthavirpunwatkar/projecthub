@@ -1,5 +1,6 @@
 from app.core.exceptions import InvalidStatusTransition
 from app.repositories.task_repository import TaskRepository
+from app.services.activity_log_service import ActivityLogService
 from app.services.project_service import ProjectService
 from app.schemas.task import TaskCreate, TaskStatus, TaskUpdate
 
@@ -11,6 +12,31 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     "completed": {"in_progress"},
 }
 
+TASK_SNAPSHOT_FIELDS = (
+    "title",
+    "description",
+    "priority",
+    "status",
+    "start_date",
+    "due_date",
+    "assigned_to",
+)
+
+
+def _task_snapshot(task) -> dict:
+    return {field: getattr(task, field) for field in TASK_SNAPSHOT_FIELDS}
+
+
+def _task_diff(existing_task, new_values: dict) -> tuple[dict, dict]:
+    before = {}
+    after = {}
+    for key, new_value in new_values.items():
+        old_value = getattr(existing_task, key)
+        if old_value != new_value:
+            before[key] = old_value
+            after[key] = new_value
+    return before, after
+
 
 class TaskService:
 
@@ -18,9 +44,11 @@ class TaskService:
         self,
         repository: TaskRepository,
         project_service: ProjectService,
+        activity_log_service: ActivityLogService,
     ):
         self.repository = repository
         self.project_service = project_service
+        self.activity_log_service = activity_log_service
 
     def _check_project_access(
         self,
@@ -50,11 +78,22 @@ class TaskService:
             write=True,
         )
 
-        return self.repository.create(
+        task = self.repository.create(
             task_data.model_dump(),
             user_id=user_id,
             project_id=project_id,
         )
+        self.activity_log_service.record(
+            actor_id=user_id,
+            project_id=project_id,
+            resource_type="task",
+            resource_id=task.id,
+            action="task_created",
+            after=_task_snapshot(task),
+        )
+        self.repository.commit()
+
+        return task
     
     def get_task(
         self,
@@ -119,12 +158,29 @@ class TaskService:
 
         merged_data = {**current_data, **update_data}
         validated_task = TaskCreate.model_validate(merged_data)
+        new_values = validated_task.model_dump()
+        before, after = _task_diff(existing_task, new_values)
 
-        return self.repository.update(
+        if not before:
+            return existing_task
+
+        task = self.repository.update(
             task_id,
             project_id,
-            validated_task.model_dump(),
+            new_values,
         )
+        self.activity_log_service.record(
+            actor_id=user_id,
+            project_id=project_id,
+            resource_type="task",
+            resource_id=task.id,
+            action="task_updated",
+            before=before,
+            after=after,
+        )
+        self.repository.commit()
+
+        return task
 
     def replace_task(
     self,
@@ -144,11 +200,29 @@ class TaskService:
         if existing_task is None:
             return None
 
-        return self.repository.replace(
+        new_values = task_data.model_dump()
+        before, after = _task_diff(existing_task, new_values)
+
+        if not before:
+            return existing_task
+
+        task = self.repository.replace(
             task_id,
             project_id,
-            task_data.model_dump(),
+            new_values,
         )
+        self.activity_log_service.record(
+            actor_id=user_id,
+            project_id=project_id,
+            resource_type="task",
+            resource_id=task.id,
+            action="task_updated",
+            before=before,
+            after=after,
+        )
+        self.repository.commit()
+
+        return task
 
     def get_assigned_tasks(self, user_id: int, skip: int = 0, limit: int = 10):
         # No single project to check: the query filters by membership
@@ -174,7 +248,23 @@ class TaskService:
         ):
             raise ValueError("User cannot be assigned to tasks in this project")
 
-        return self.repository.set_assignee(task, assignee_id)
+        old_assignee = task.assigned_to
+        if old_assignee == assignee_id:
+            return task
+
+        task = self.repository.set_assignee(task, assignee_id)
+        self.activity_log_service.record(
+            actor_id=user_id,
+            project_id=project_id,
+            resource_type="task",
+            resource_id=task.id,
+            action="task_assigned",
+            before={"assigned_to": old_assignee},
+            after={"assigned_to": assignee_id},
+        )
+        self.repository.commit()
+
+        return task
 
     def change_status(
         self,
@@ -199,7 +289,20 @@ class TaskService:
         if new_status not in ALLOWED_TRANSITIONS[task.status]:
             raise InvalidStatusTransition(task.status, new_status)
 
-        return self.repository.set_status(task, new_status)
+        old_status = task.status
+        task = self.repository.set_status(task, new_status)
+        self.activity_log_service.record(
+            actor_id=user_id,
+            project_id=project_id,
+            resource_type="task",
+            resource_id=task.id,
+            action="task_status_changed",
+            before={"status": old_status},
+            after={"status": new_status},
+        )
+        self.repository.commit()
+
+        return task
 
     def delete_task(
     self,
@@ -213,4 +316,23 @@ class TaskService:
             write=True,
         )
 
-        return self.repository.delete(task_id, project_id)
+        existing_task = self.repository.get_by_id(task_id, project_id)
+
+        if existing_task is None:
+            return False
+
+        before = _task_snapshot(existing_task)
+        deleted = self.repository.delete(task_id, project_id)
+
+        if deleted:
+            self.activity_log_service.record(
+                actor_id=user_id,
+                project_id=project_id,
+                resource_type="task",
+                resource_id=task_id,
+                action="task_deleted",
+                before=before,
+            )
+            self.repository.commit()
+
+        return deleted

@@ -114,6 +114,7 @@ def test_failed_commit_changes_nothing(setup, db_session, monkeypatch):
 
     with pytest.raises(RuntimeError):
         repository.remove_member(membership)
+        repository.commit()
 
     db_session.rollback()
 

@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import APIRouter, Depends, Query, status, HTTPException
 
 from app.api.dependencies import (
     get_current_user,
     get_project_service,
 )
+from app.api.v1.routes.comments import ResourceId
+from app.api.v1.routes.tasks import handle_project_error
 from app.models.user import User
+from app.schemas.activity_log import ActivityLogResponse
 from app.schemas.project import ProjectCreate, ProjectResponse
 from app.services.project_service import ProjectService
 
@@ -195,3 +198,25 @@ def remove_project_member(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         )
+
+
+@router.get(
+    "/{project_id}/activities",
+    response_model=list[ActivityLogResponse],
+)
+def get_project_activities(
+    project_id: ResourceId,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    service: ProjectService = Depends(get_project_service),
+):
+    try:
+        return service.get_project_activities(
+            project_id=project_id,
+            user_id=current_user.id,
+            skip=skip,
+            limit=limit,
+        )
+    except (PermissionError, LookupError) as error:
+        handle_project_error(error)

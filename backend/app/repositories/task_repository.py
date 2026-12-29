@@ -11,6 +11,10 @@ class TaskRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def commit(self):
+        # Write methods only flush; the service decides when to commit
+        self.db.commit()
+
     def create(
         self,
         task_data: dict,
@@ -24,7 +28,7 @@ class TaskRepository:
         )
 
         self.db.add(task)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(task)
 
         return task
@@ -124,7 +128,7 @@ class TaskRepository:
         for key, value in update_data.items():
             setattr(task, key, value)
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(task)
 
         return task
@@ -143,7 +147,7 @@ class TaskRepository:
         for key, value in task_data.items():
             setattr(task, key, value)
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(task)
 
         return task
@@ -151,7 +155,7 @@ class TaskRepository:
     def set_assignee(self, task: Task, user_id: int | None):
         task.assigned_to = user_id
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(task)
 
         return task
@@ -159,7 +163,7 @@ class TaskRepository:
     def set_status(self, task: Task, status: str):
         task.status = status
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(task)
 
         return task
@@ -171,6 +175,6 @@ class TaskRepository:
             return False
 
         self.db.delete(task)
-        self.db.commit()
+        self.db.flush()
 
         return True

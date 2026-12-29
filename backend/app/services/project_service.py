@@ -1,10 +1,16 @@
 from app.repositories.project_repository import ProjectRepository
 from app.schemas.project import ProjectCreate
+from app.services.activity_log_service import ActivityLogService
 
 
 class ProjectService:
-    def __init__(self, repository: ProjectRepository):
+    def __init__(
+        self,
+        repository: ProjectRepository,
+        activity_log_service: ActivityLogService,
+    ):
         self.repository = repository
+        self.activity_log_service = activity_log_service
 
     def create_project(self, project_data: ProjectCreate, user_id: int):
         project_dict = project_data.model_dump()
@@ -64,11 +70,22 @@ class ProjectService:
             raise ValueError("User is already a project member")
 
         # 7. Create the membership
-        return self.repository.add_member(
+        membership = self.repository.add_member(
             project_id=project_id,
             user_id=user_id,
             role=role,
         )
+        self.activity_log_service.record(
+            actor_id=actor_id,
+            project_id=project_id,
+            resource_type="project_member",
+            resource_id=membership.id,
+            action="member_added",
+            after={"user_id": user_id, "role": role},
+        )
+        self.repository.commit()
+
+        return membership
 
     def get_project_members(self, project_id: int, user_id: int):
         # Check whether the project exists
@@ -87,6 +104,21 @@ class ProjectService:
             raise LookupError("Project not found")
 
         return self.repository.get_members(project_id)
+
+    def get_project_activities(
+        self,
+        project_id: int,
+        user_id: int,
+        skip: int = 0,
+        limit: int = 10,
+    ):
+        self.verify_project_membership(project_id, user_id)
+
+        return self.activity_log_service.list_for_project(
+            project_id,
+            skip=skip,
+            limit=limit,
+        )
 
     def update_project_member_role(
     self,
@@ -122,12 +154,28 @@ class ProjectService:
         if target_membership.role == "owner":
             raise ValueError("Owner role cannot be changed")
 
-        return self.repository.update_member_role(
+        old_role = target_membership.role
+        if old_role == role:
+            return target_membership
+
+        membership = self.repository.update_member_role(
             membership=target_membership,
             role=role,
             # Viewers can't be assignees, so give up their tasks
             unassign_tasks=role == "viewer",
         )
+        self.activity_log_service.record(
+            actor_id=actor_id,
+            project_id=project_id,
+            resource_type="project_member",
+            resource_id=membership.id,
+            action="member_role_changed",
+            before={"user_id": user_id, "role": old_role},
+            after={"user_id": user_id, "role": role},
+        )
+        self.repository.commit()
+
+        return membership
 
     def remove_project_member(
     self,
@@ -162,7 +210,19 @@ class ProjectService:
         if target_membership.role == "owner":
             raise ValueError("Project owner cannot be removed")
 
+        membership_id = target_membership.id
+        old_role = target_membership.role
+
         self.repository.remove_member(target_membership)
+        self.activity_log_service.record(
+            actor_id=actor_id,
+            project_id=project_id,
+            resource_type="project_member",
+            resource_id=membership_id,
+            action="member_removed",
+            before={"user_id": user_id, "role": old_role},
+        )
+        self.repository.commit()
 
     def can_be_assigned(self, project_id: int, user_id: int) -> bool:
         membership = self.repository.get_membership(project_id, user_id)

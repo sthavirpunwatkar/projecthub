@@ -13,8 +13,10 @@ from app.core.security import decode_access_token
 from app.repositories.user_repository import UserRepository
 from app.models.user import User
 
+from app.repositories.activity_log_repository import ActivityLogRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.comment_repository import CommentRepository
+from app.services.activity_log_service import ActivityLogService
 from app.services.project_service import ProjectService
 from app.services.comment_service import CommentService
 
@@ -30,24 +32,33 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def get_activity_log_service(
+    db: Session = Depends(get_db),
+) -> ActivityLogService:
+    return ActivityLogService(ActivityLogRepository(db))
+
+
 def get_task_service(
     db: Session = Depends(get_db),
 ) -> TaskService:
     task_repository = TaskRepository(db)
     project_repository = ProjectRepository(db)
+    activity_log_service = ActivityLogService(ActivityLogRepository(db))
 
-    project_service = ProjectService(project_repository)
+    project_service = ProjectService(project_repository, activity_log_service)
 
     return TaskService(
         task_repository,
         project_service,
+        activity_log_service,
     )
 
 def get_project_service(
     db: Session = Depends(get_db),
 ) -> ProjectService:
     repository = ProjectRepository(db)
-    return ProjectService(repository)
+    activity_log_service = ActivityLogService(ActivityLogRepository(db))
+    return ProjectService(repository, activity_log_service)
 
 
 def get_comment_service(
@@ -56,7 +67,8 @@ def get_comment_service(
     comment_repository = CommentRepository(db)
     task_repository = TaskRepository(db)
     project_repository = ProjectRepository(db)
-    project_service = ProjectService(project_repository)
+    activity_log_service = ActivityLogService(ActivityLogRepository(db))
+    project_service = ProjectService(project_repository, activity_log_service)
     return CommentService(
         comment_repository,
         task_repository,

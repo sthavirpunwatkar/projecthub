@@ -11,6 +11,10 @@ class ProjectRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def commit(self):
+        # Member methods only flush; the service decides when to commit
+        self.db.commit()
+
     def create(self, project_data: dict, user_id: int):
         project = Project(
             **project_data,
@@ -84,7 +88,7 @@ class ProjectRepository:
         self.db.add(membership)
 
         try:
-            self.db.commit()
+            self.db.flush()
         except IntegrityError:
             self.db.rollback()
 
@@ -109,7 +113,7 @@ class ProjectRepository:
         if unassign_tasks:
             self._unassign_tasks(membership.project_id, membership.user_id)
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(membership)
 
         return membership
@@ -117,7 +121,7 @@ class ProjectRepository:
     def remove_member(self, membership: ProjectMember):
         self._unassign_tasks(membership.project_id, membership.user_id)
         self.db.delete(membership)
-        self.db.commit()
+        self.db.flush()
 
     def _unassign_tasks(self, project_id: int, user_id: int):
         # No commit here: the caller saves this with the membership change

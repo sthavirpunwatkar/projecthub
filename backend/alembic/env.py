@@ -7,7 +7,14 @@ from sqlalchemy import pool
 from alembic import context
 
 from app.core.database import Base
-from app.models import task, user, project, project_member, comment
+from app.models import (
+    activity_log,
+    comment,
+    project,
+    project_member,
+    task,
+    user,
+)
 load_dotenv()
 
 # this is the Alembic Config object, which provides
