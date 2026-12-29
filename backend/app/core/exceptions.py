@@ -19,6 +19,13 @@ class NotificationNotFoundException(Exception):
         super().__init__(self.message)
 
 
+class AttachmentNotFoundException(Exception):
+    def __init__(self, attachment_id: int):
+        self.attachment_id = attachment_id
+        self.message = f"Attachment with ID {attachment_id} not found"
+        super().__init__(self.message)
+
+
 class InvalidStatusTransition(Exception):
     def __init__(self, current: str, new: str):
         super().__init__(f"Cannot move a task from '{current}' to '{new}'")

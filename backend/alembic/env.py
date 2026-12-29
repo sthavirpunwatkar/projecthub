@@ -9,6 +9,7 @@ from alembic import context
 from app.core.database import Base
 from app.models import (
     activity_log,
+    attachment,
     comment,
     notification,
     project,

@@ -52,6 +52,20 @@ class TaskRepository:
 
         return self.db.scalar(statement)
 
+    def get_by_id_unchecked(
+        self,
+        task_id: int,
+        *,
+        for_share: bool = False,
+    ) -> Task | None:
+        # Caller must immediately verify project membership on task.project_id
+        statement = select(Task).where(Task.id == task_id)
+        if for_share:
+            statement = statement.with_for_update(read=True).execution_options(
+                populate_existing=True
+            )
+        return self.db.scalar(statement)
+
     def get_all(
         self,
         project_id: int,
