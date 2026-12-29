@@ -46,7 +46,9 @@ class TaskRepository:
 
         if for_update:
             # Lock the row until commit, so status changes run one at a time
-            statement = statement.with_for_update()
+            statement = statement.with_for_update().execution_options(
+                populate_existing=True
+            )
 
         return self.db.scalar(statement)
 

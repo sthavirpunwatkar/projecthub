@@ -240,9 +240,7 @@ class TaskService:
     ):
         self._check_project_access(project_id, user_id, write=True)
 
-        task = self.repository.get_by_id(task_id, project_id, for_update=True)
-
-        if task is None:
+        if self.repository.get_by_id(task_id, project_id) is None:
             return None
 
         # One message for every reason, so user IDs can't be probed
@@ -250,6 +248,11 @@ class TaskService:
             project_id, assignee_id
         ):
             raise ValueError("User cannot be assigned to tasks in this project")
+
+        task = self.repository.get_by_id(task_id, project_id, for_update=True)
+
+        if task is None:
+            return None
 
         old_assignee = task.assigned_to
         if old_assignee == assignee_id:

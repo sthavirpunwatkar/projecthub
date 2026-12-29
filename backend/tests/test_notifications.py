@@ -1175,3 +1175,213 @@ def test_concurrent_mark_read_and_delete(db_session, seed_users_and_project):
         results = [f.result() for f in (pool.submit(remove), pool.submit(remove))]
 
     assert sorted(results) == [False, True]
+
+
+@pytest.mark.parametrize("action", ["remove", "demote"])
+@pytest.mark.parametrize("self_assign", [False, True])
+def test_assign_after_concurrent_member_change_is_rejected(
+    client, db_session, team, action, self_assign
+):
+    from concurrent.futures import ThreadPoolExecutor, wait
+    from threading import Event
+    from app.api.dependencies import get_project_service, get_task_service
+    from app.core.database import SessionLocal
+    from app.models.task import Task
+
+    pid = team["project_id"]
+    target_id = team["member1"]["id"]
+    actor_id = target_id if self_assign else team["owner"]["id"]
+    task = _create_task(client, team, actor="owner", title="Race member change")
+    tid = task["id"]
+    _clear_notifications(db_session)
+    db_session.commit()
+
+    lock_held = Event()
+    allow_commit = Event()
+
+    def mutate_member():
+        session = SessionLocal()
+        try:
+            service = get_project_service(session)
+            original_unassign = service.repository._unassign_tasks
+
+            def paused_unassign(project_id, user_id):
+                original_unassign(project_id, user_id)
+                lock_held.set()
+                assert allow_commit.wait(timeout=5)
+
+            service.repository._unassign_tasks = paused_unassign
+            if action == "remove":
+                service.remove_project_member(pid, team["owner"]["id"], target_id)
+            else:
+                service.update_project_member_role(
+                    pid, team["owner"]["id"], target_id, "viewer"
+                )
+        finally:
+            session.close()
+
+    def assign():
+        session = SessionLocal()
+        try:
+            service = get_task_service(session)
+            service.assign_task(tid, pid, actor_id, target_id)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_mutate = pool.submit(mutate_member)
+        try:
+            assert lock_held.wait(timeout=5)
+            f_assign = pool.submit(assign)
+            done, _ = wait({f_assign}, timeout=0.2)
+            assert not done
+        finally:
+            allow_commit.set()
+
+        f_mutate.result(timeout=5)
+        with pytest.raises(
+            ValueError, match="User cannot be assigned to tasks in this project"
+        ):
+            f_assign.result(timeout=5)
+
+    db_session.expire_all()
+    assert db_session.get(Task, tid).assigned_to is None
+    assert [
+        n["notification_type"]
+        for n in _notifications_for(client, team["member1"])
+    ] == ["member_removed" if action == "remove" else "member_role_changed"]
+
+
+@pytest.mark.parametrize("action", ["remove", "demote"])
+def test_member_change_waits_for_inflight_assign_and_unassigns_task(
+    client, db_session, team, action
+):
+    from concurrent.futures import ThreadPoolExecutor, wait
+    from threading import Event
+    from app.api.dependencies import get_project_service, get_task_service
+    from app.core.database import SessionLocal
+    from app.models.task import Task
+
+    pid = team["project_id"]
+    target_id = team["member1"]["id"]
+    task = _create_task(client, team, actor="owner", title="Assign wins race")
+    tid = task["id"]
+    _clear_notifications(db_session)
+    db_session.commit()
+
+    assign_locked = Event()
+    allow_assign_commit = Event()
+
+    def assign():
+        session = SessionLocal()
+        try:
+            service = get_task_service(session)
+            original_set = service.repository.set_assignee
+
+            def paused_set(task_obj, user_id):
+                result = original_set(task_obj, user_id)
+                assign_locked.set()
+                assert allow_assign_commit.wait(timeout=5)
+                return result
+
+            service.repository.set_assignee = paused_set
+            service.assign_task(tid, pid, team["owner"]["id"], target_id)
+        finally:
+            session.close()
+
+    def mutate_member():
+        session = SessionLocal()
+        try:
+            service = get_project_service(session)
+            if action == "remove":
+                service.remove_project_member(pid, team["owner"]["id"], target_id)
+            else:
+                service.update_project_member_role(
+                    pid, team["owner"]["id"], target_id, "viewer"
+                )
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_assign = pool.submit(assign)
+        try:
+            assert assign_locked.wait(timeout=5)
+            f_mutate = pool.submit(mutate_member)
+            done, _ = wait({f_mutate}, timeout=0.2)
+            assert not done
+        finally:
+            allow_assign_commit.set()
+
+        f_assign.result(timeout=5)
+        f_mutate.result(timeout=5)
+
+    db_session.expire_all()
+    assert db_session.get(Task, tid).assigned_to is None
+
+
+def test_repeat_assign_and_member_removal_do_not_deadlock(
+    client, db_session, team
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from app.api.dependencies import get_project_service, get_task_service
+    from app.core.database import SessionLocal
+    from app.models.task import Task
+
+    pid = team["project_id"]
+    target_id = team["member1"]["id"]
+    task = _create_task(client, team, actor="owner", title="No deadlock")
+    tid = task["id"]
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{tid}/assignee",
+            params={"project_id": pid},
+            headers=team["owner"]["headers"],
+            json={"user_id": target_id},
+        ).status_code
+        == 200
+    )
+    _clear_notifications(db_session)
+    db_session.commit()
+
+    share_locked = Event()
+    allow_continue = Event()
+
+    def assign():
+        session = SessionLocal()
+        try:
+            service = get_task_service(session)
+            original_can_assign = service.project_service.can_be_assigned
+
+            def paused_can_assign(project_id, user_id):
+                allowed = original_can_assign(project_id, user_id)
+                share_locked.set()
+                assert allow_continue.wait(timeout=5)
+                return allowed
+
+            service.project_service.can_be_assigned = paused_can_assign
+            service.assign_task(tid, pid, team["owner"]["id"], target_id)
+        finally:
+            session.close()
+
+    def remove():
+        session = SessionLocal()
+        try:
+            service = get_project_service(session)
+            service.remove_project_member(pid, team["owner"]["id"], target_id)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_assign = pool.submit(assign)
+        try:
+            assert share_locked.wait(timeout=5)
+            f_remove = pool.submit(remove)
+        finally:
+            allow_continue.set()
+
+        f_assign.result(timeout=5)
+        f_remove.result(timeout=5)
+
+    db_session.expire_all()
+    assert db_session.get(Task, tid).assigned_to is None

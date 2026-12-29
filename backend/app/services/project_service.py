@@ -157,6 +157,7 @@ class ProjectService:
         target_membership = self.repository.get_membership(
             project_id,
             user_id,
+            for_update=True,
         )
 
         if target_membership is None:
@@ -222,6 +223,7 @@ class ProjectService:
         target_membership = self.repository.get_membership(
             project_id,
             user_id,
+            for_update=True,
         )
 
         if target_membership is None:
@@ -252,7 +254,11 @@ class ProjectService:
         self.repository.commit()
 
     def can_be_assigned(self, project_id: int, user_id: int) -> bool:
-        membership = self.repository.get_membership(project_id, user_id)
+        membership = self.repository.get_membership(
+            project_id,
+            user_id,
+            for_share=True,
+        )
 
         return (
             membership is not None
